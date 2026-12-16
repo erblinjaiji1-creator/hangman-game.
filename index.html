@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hangman Game</title>
+<style>
+  /* ---------- BASE ---------- */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+    background: linear-gradient(145deg, #0f172a 0%, #1e293b 100%);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 1rem;
+    color: #e2e8f0;
+  }
+
+  .game {
+    background: rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(10px);
+    border-radius: 2rem;
+    padding: 2rem;
+    width: 100%;
+    max-width: 720px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 25px 40px -10px rgba(0, 0, 0, 0.7);
+  }
+
+  h1 {
+    text-align: center;
+    font-size: 2rem;
+    margin-bottom: 0.3rem;
+    color: #f0f9ff;
+    letter-spacing: 1px;
+  }
+
+  .subhead {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 0.9rem;
+    margin-bottom: 1.5rem;
+  }
+
+  /* ---------- LAYOUT ---------- */
+  .top {
+    display: flex;
+    gap: 1.5rem;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+  }
+
+  /* ---------- GALLOWS / SVG ---------- */
+  .gallows {
+    background: #0b1120;
+    border-radius: 1.5rem;
+    padding: 1rem;
+    border: 1px solid #2d3a4e;
+    box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.7);
+  }
+
+  .gallows svg {
+    width: 180px;
+    height: 200px;
+    display: block;
+  }
+
+  .gallows line, .gallows circle {
+    stroke: #7dd3fc;
+    stroke-width: 4;
+    stroke-linecap: round;
+    fill: none;
+  }
+
+  /* parts hidden initially */
+  .part { opacity: 0; transition: opacity 0.35s ease; }
+  .part.show { opacity: 1; }
+
+  /* ---------- STATUS PANEL ---------- */
+  .status {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    min-width: 200px;
+  }
+
+  .status-item {
+    background: #0b1120;
+    border-radius: 1rem;
+    padding: 0.8rem 1.2rem;
+    border: 1px solid #2d3a4e;
+    font-size: 0.95rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .status-item .label { color: #94a3b8; }
+  .status-item .value { font-weight: 700; color: #7dd3fc; font-family: 'Fira Mono', monospace; }
+
+  .wrong-letters {
+    font-family: 'Fira Mono', monospace;
+    letter-spacing: 3px;
+    color: #f87171 !important;
+    font-weight: 700;
+  }
+
+  /* ---------- WORD DISPLAY ---------- */
+  .word-display {
+    display: flex;
+    justify-content: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    margin: 1.5rem 0;
+    min-height: 3.5rem;
+  }
+
+  .letter-slot {
+    width: 2.6rem;
+    height: 3.2rem;
+    border-bottom: 4px solid #475569;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.9rem;
+    font-weight: 700;
+    font-family: 'Fira Mono', monospace;
+    color: #86efac;
+    transition: border-color 0.3s, color 0.3s;
+    text-transform: uppercase;
+  }
+
+  .letter-slot.revealed {
+    border-bottom-color: #86efac;
+    animation: pop 0.3s ease;
+  }
+
+  @keyframes pop {
+    0% { transform: scale(0.5); opacity: 0; }
+    70% { transform: scale(1.2); }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  /* ---------- KEYBOARD ---------- */
+  .keyboard {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 0.5rem;
+    margin-bottom: 1.2rem;
+  }
+
+  .key {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 0.7rem;
+    padding: 0.9rem 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    font-family: 'Fira Mono', monospace;
+    color: #e2e8f0;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    text-transform: uppercase;
+    user-select: none;
+  }
+
+  .key:hover:not(:disabled) {
+    background: #2d3b4f;
+    transform: translateY(-2px);
+    border-color: #60a5fa;
+    color: #93c5fd;
+  }
+
+  .key:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .key:disabled {
+    cursor: not-allowed;
+    opacity: 0.85;
+  }
+
+  .key.correct {
+    background: #14532d;
+    border-color: #22c55e;
+    color: #86efac;
+  }
+
+  .key.wrong {
+    background: #450a0a;
+    border-color: #ef4444;
+    color: #f87171;
+  }
+
+  /* ---------- MESSAGE + BUTTON ---------- */
+  .message {
+    text-align: center;
+    font-size: 1.15rem;
+    font-weight: 600;
+    min-height: 2rem;
+    margin-bottom: 1rem;
+    letter-spacing: 0.5px;
+  }
+
+  .message.win  { color: #86efac; }
+  .message.lose { color: #f87171; }
+
+  .reset-btn {
+    display: block;
+    margin: 0 auto;
+    background: linear-gradient(135deg, #2563eb, #1e40af);
+    border: none;
+    border-radius: 3rem;
+    padding: 0.9rem 2.5rem;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: white;
+    cursor: pointer;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    box-shadow: 0 10px 18px -6px rgba(0, 0, 0, 0.6);
+    transition: all 0.2s ease;
+  }
+
+  .reset-btn:hover {
+    background: linear-gradient(135deg, #3b82f6, #2563eb);
+    transform: translateY(-2px);
+    box-shadow: 0 16px 22px -8px #1e3a8a;
+  }
+
+  .reset-btn:active {
+    transform: translateY(1px);
+  }
+
+  /* ---------- RESPONSIVE ---------- */
+  @media (max-width: 620px) {
+    .game { padding: 1.2rem; }
+    h1 { font-size: 1.6rem; }
+    .gallows svg { width: 140px; height: 160px; }
+    .letter-slot { width: 2rem; height: 2.6rem; font-size: 1.4rem; }
+    .keyboard { grid-template-columns: repeat(6, 1fr); gap: 0.4rem; }
+    .key { padding: 0.7rem 0; font-size: 0.9rem; }
+    .status-item { padding: 0.6rem 0.9rem; font-size: 0.85rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="game">
+  <h1>🎯 Hangman</h1>
+  <p class="subhead">Guess the hidden word — you get 6 wrong tries!</p>
+
+  <div class="top">
+    <!-- Gallows -->
+    <div class="gallows">
+      <svg viewBox="0 0 200 220">
+        <!-- Base & beam (always visible) -->
+        <line x1="20" y1="200" x2="130" y2="200" />
+        <line x1="75" y1="200" x2="75" y2="20" />
+        <line x1="75" y1="20" x2="140" y2="20" />
+        <line x1="140" y1="20" x2="140" y2="50" />
+        <!-- Hangman parts (revealed one by one) -->
+        <circle id="part-head"  class="part" cx="140" cy="70" r="20" />
+        <line id="part-body"  class="part" x1="140" y1="90"  x2="140" y2="140" />
+        <line id="part-larm"  class="part" x1="140" y1="105" x2="115" y2="130" />
+        <line id="part-rarm"  class="part" x1="140" y1="105" x2="165" y2="130" />
+        <line id="part-lleg"  class="part" x1="140" y1="140" x2="115" y2="180" />
+        <line id="part-rleg"  class="part" x1="140" y1="140" x2="165" y2="180" />
+      </svg>
+    </div>
+
+    <!-- Status panel -->
+    <div class="status">
+      <div class="status-item">
+        <span class="label">Wrong guesses</span>
+        <span class="value" id="wrongCount">0 / 6</span>
+      </div>
+      <div class="status-item">
+        <span class="label">Missed letters</span>
+        <span class="value wrong-letters" id="wrongLetters">—</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Word slots -->
+  <div class="word-display" id="wordDisplay"></div>
+
+  <!-- On-screen keyboard -->
+  <div class="keyboard" id="keyboard"></div>
+
+  <!-- Message -->
+  <p class="message" id="message"></p>
+
+  <!-- New game -->
+  <button class="reset-btn" id="resetBtn">🔄 New Game</button>
+</div>
+
+<script>
+/* =========================================================
+   HANGMAN GAME — HTML / CSS / JavaScript
+   ========================================================= */
+
+// ---------- WORD BANK ----------
+const WORDS = [
+  "PYTHON", "JAVASCRIPT", "PROGRAMMING", "COMPUTER", "KEYBOARD",
+  "MONITOR", "ALGORITHM", "FUNCTION", "VARIABLE", "INTERNET",
+  "DATABASE", "NETWORK", "SOFTWARE", "HARDWARE", "DEVELOPER",
+  "TERMINAL", "COMPILER", "DEBUGGING", "FRAMEWORK", "INTERFACE"
+];
+
+const MAX_WRONG = 6;
+const PART_IDS = ["part-head", "part-body", "part-larm", "part-rarm", "part-lleg", "part-rleg"];
+
+// ---------- DOM REFERENCES ----------
+const wordDisplay   = document.getElementById("wordDisplay");
+const keyboard      = document.getElementById("keyboard");
+const message       = document.getElementById("message");
+const wrongCountEl  = document.getElementById("wrongCount");
+const wrongLettersEl = document.getElementById("wrongLetters");
+const resetBtn      = document.getElementById("resetBtn");
+
+// ---------- GAME STATE ----------
+let chosenWord = "";
+let guessedLetters = new Set();   // all letters tried
+let wrongLetters = new Set();     // only wrong ones
+let wrongCount = 0;
+let gameOver = false;
+
+// ---------- INIT / NEW GAME ----------
+function newGame() {
+  // reset state
+  chosenWord = WORDS[Math.floor(Math.random() * WORDS.length)];
+  guessedLetters = new Set();
+  wrongLetters = new Set();
+  wrongCount = 0;
+  gameOver = false;
+
+  // reset UI
+  message.textContent = "";
+  message.className = "message";
+  wrongCountEl.textContent = `0 / ${MAX_WRONG}`;
+  wrongLettersEl.textContent = "—";
+
+  // hide all hangman parts
+  PART_IDS.forEach(id => document.getElementById(id).classList.remove("show"));
+
+  buildWordSlots();
+  buildKeyboard();
+}
+
+// ---------- BUILD WORD SLOTS ----------
+function buildWordSlots() {
+  wordDisplay.innerHTML = "";
+  for (let i = 0; i < chosenWord.length; i++) {
+    const slot = document.createElement("div");
+    slot.className = "letter-slot";
+    slot.dataset.index = i;
+    wordDisplay.appendChild(slot);
+  }
+}
+
+// ---------- BUILD KEYBOARD ----------
+function buildKeyboard() {
+  keyboard.innerHTML = "";
+  for (let code = 65; code <= 90; code++) {
+    const letter = String.fromCharCode(code);
+    const btn = document.createElement("button");
+    btn.className = "key";
+    btn.textContent = letter;
+    btn.dataset.letter = letter;
+    btn.addEventListener("click", () => handleGuess(letter, btn));
+    keyboard.appendChild(btn);
+  }
+}
+
+// ---------- HANDLE A GUESS ----------
+function handleGuess(letter, btn) {
+  if (gameOver) return;
+  if (guessedLetters.has(letter)) return;   // already tried
+
+  guessedLetters.add(letter);
+
+  if (chosenWord.includes(letter)) {
+    // correct guess
+    btn.classList.add("correct");
+    btn.disabled = true;
+    revealLetter(letter);
+    checkWin();
+  } else {
+    // wrong guess
+    btn.classList.add("wrong");
+    btn.disabled = true;
+    wrongLetters.add(letter);
+    wrongCount++;
+    updateStatus();
+    revealHangmanPart();
+    checkLose();
+  }
+}
+
+// ---------- REVEAL CORRECT LETTERS ----------
+function revealLetter(letter) {
+  const slots = wordDisplay.querySelectorAll(".letter-slot");
+  slots.forEach((slot, i) => {
+    if (chosenWord[i] === letter && !slot.classList.contains("revealed")) {
+      slot.textContent = letter;
+      slot.classList.add("revealed");
+    }
+  });
+}
+
+// ---------- UPDATE STATUS PANEL ----------
+function updateStatus() {
+  wrongCountEl.textContent = `${wrongCount} / ${MAX_WRONG}`;
+  wrongLettersEl.textContent = wrongLetters.size
+    ? [...wrongLetters].sort().join(" ")
+    : "—";
+}
+
+// ---------- REVEAL HANGMAN PART ----------
+function revealHangmanPart() {
+  if (wrongCount >= 1 && wrongCount <= PART_IDS.length) {
+    document.getElementById(PART_IDS[wrongCount - 1]).classList.add("show");
+  }
+}
+
+// ---------- WIN CHECK ----------
+function checkWin() {
+  const slots = wordDisplay.querySelectorAll(".letter-slot");
+  const allRevealed = [...slots].every(s => s.classList.contains("revealed"));
+  if (allRevealed) {
+    gameOver = true;
+    message.textContent = `🎉 You Win! The word was "${chosenWord}".`;
+    message.className = "message win";
+    disableAllKeys();
+  }
+}
+
+// ---------- LOSE CHECK ----------
+function checkLose() {
+  if (wrongCount >= MAX_WRONG) {
+    gameOver = true;
+    message.textContent = `💀 You Lose! The word was "${chosenWord}".`;
+    message.className = "message lose";
+    disableAllKeys();
+    revealWord();
+  }
+}
+
+// ---------- REVEAL THE WHOLE WORD ON LOSS ----------
+function revealWord() {
+  const slots = wordDisplay.querySelectorAll(".letter-slot");
+  slots.forEach((slot, i) => {
+    if (!slot.classList.contains("revealed")) {
+      slot.textContent = chosenWord[i];
+      slot.style.color = "#f87171";
+      slot.style.borderBottomColor = "#ef4444";
+    }
+  });
+}
+
+// ---------- DISABLE ALL KEYS ----------
+function disableAllKeys() {
+  keyboard.querySelectorAll(".key").forEach(btn => {
+    if (!btn.classList.contains("correct") && !btn.classList.contains("wrong")) {
+      btn.disabled = true;
+    }
+  });
+}
+
+// ---------- EVENT LISTENERS ----------
+resetBtn.addEventListener("click", newGame);
+
+// ---------- START ----------
+newGame();
+</script>
+</body>
+</html>
